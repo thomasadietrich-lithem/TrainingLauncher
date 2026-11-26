@@ -90,6 +90,13 @@ class InterfaceTest(Interface):
         self.options_vues = list(options)
         return self.choix
 
+    raccourci = False           # réponse à « Raccourci sur le bureau ? » (version Store)
+    raccourcis_demandes = 0
+
+    def demander_raccourci(self):
+        self.raccourcis_demandes += 1
+        return self.raccourci
+
     accepte = True              # réponse à l'écran d'accueil (identifiant requis + avertissement santé)
     accueils_vus = 0
 
@@ -930,7 +937,7 @@ class TestSecurite124(Base):
 
     def test_constat3_sequence_minimale(self):
         from nvs_lanceur.config import SEQUENCE_MIN
-        self.assertGreaterEqual(SEQUENCE_MIN, 8)                 # stable n° 8 en ligne à la fabrication de 1.2.4
+        self.assertGreaterEqual(SEQUENCE_MIN, 10)                # stable n° 10 en ligne à la fabrication de 1.2.5
         self.assertEqual(Reglages(cles_publiques={}).sequence_min, SEQUENCE_MIN)
         self.publier(v="2.15.0")                                  # séquence 1 : sous le minimum
         r = Reglages(racine=self.racine, url_base=self.srv.url, canal="stable", cles_publiques=dict(self.pub),
@@ -982,6 +989,116 @@ class TestSecurite124(Base):
         finally:
             del sys.frozen
             del os.environ["NVS_URL_BASE"], os.environ["NVS_CANAL"]
+
+
+
+class TestRaccourciBureau(Base):
+    """D4 (26/11) : version Store — raccourci PROPOSÉ une fois, réponse mémorisée, icône tenue à jour."""
+
+    def setUp(self):
+        super().setUp()
+        self.bureau = os.path.join(self.tmp, "Bureau")
+        os.makedirs(self.bureau)
+        os.environ["NVS_BUREAU"] = self.bureau
+        self.addCleanup(os.environ.pop, "NVS_BUREAU", None)
+        self.crees = []
+        self.publier()
+
+    def _creer(self, lnk, famille, icone):
+        self.crees.append((lnk, famille, icone))
+        with open(lnk, "w") as f:
+            f.write(famille)
+        return True
+
+    def lanceur_store(self, ui, msix=True):
+        return self.lanceur(ui, est_msix=lambda: msix, famille_paquet=lambda: "Fam_abc", creer_raccourci=self._creer)
+
+    def _lnk(self):
+        return os.path.join(self.bureau, "NeuroVision Solidaire.lnk")
+
+    def test_propose_une_fois_oui(self):
+        ui = InterfaceTest()
+        ui.raccourci = True
+        self.assertEqual(self.lanceur_store(ui).demarrer(), OK)
+        self.assertEqual(ui.raccourcis_demandes, 1)
+        self.assertEqual(len(self.crees), 1)
+        self.assertEqual(self.crees[0][:2], (self._lnk(), "Fam_abc"))
+        ui2 = InterfaceTest()
+        self.lanceur_store(ui2).demarrer()
+        self.assertEqual(ui2.raccourcis_demandes, 0)             # jamais redemandé
+        self.assertEqual(len(self.crees), 1)                    # icône inchangée : pas réécrit
+
+    def test_non_respecte(self):
+        ui = InterfaceTest()
+        ui.raccourci = False
+        self.lanceur_store(ui).demarrer()
+        self.assertEqual(self.crees, [])
+        ui2 = InterfaceTest()
+        ui2.raccourci = True
+        self.lanceur_store(ui2).demarrer()
+        self.assertEqual(ui2.raccourcis_demandes, 0)
+        self.assertEqual(self.crees, [])
+
+    def test_supprime_par_la_personne_jamais_recree(self):
+        ui = InterfaceTest()
+        ui.raccourci = True
+        self.lanceur_store(ui).demarrer()
+        os.remove(self._lnk())
+        from nvs_lanceur import preferences
+        preferences.ecrire(self.racine, "raccourci_icone", "ancien_chemin")   # même après une mise à jour du Store
+        self.lanceur_store(InterfaceTest()).demarrer()
+        self.assertEqual(len(self.crees), 1)
+        self.assertFalse(os.path.exists(self._lnk()))
+
+    def test_icone_mise_a_jour_apres_mise_a_jour_store(self):
+        ui = InterfaceTest()
+        ui.raccourci = True
+        self.lanceur_store(ui).demarrer()
+        from nvs_lanceur import preferences
+        preferences.ecrire(self.racine, "raccourci_icone", r"C:\Program Files\WindowsApps\ancienne_version\NeuroVision.exe")
+        ui2 = InterfaceTest()
+        self.lanceur_store(ui2).demarrer()
+        self.assertEqual(ui2.raccourcis_demandes, 0)
+        self.assertEqual(len(self.crees), 2)                    # réécrit avec la nouvelle icône
+
+    def test_deja_present_apres_reinstallation(self):
+        with open(self._lnk(), "w") as f:
+            f.write("x")
+        ui = InterfaceTest()
+        ui.raccourci = False
+        self.lanceur_store(ui).demarrer()
+        self.assertEqual(ui.raccourcis_demandes, 0)
+        from nvs_lanceur import preferences
+        self.assertEqual(preferences.lire(self.racine, "raccourci_bureau"), "oui")
+
+    def test_installeur_classique_pas_de_question(self):
+        ui = InterfaceTest()
+        ui.raccourci = True
+        self.lanceur_store(ui, msix=False).demarrer()
+        self.assertEqual(ui.raccourcis_demandes, 0)
+        self.assertEqual(self.crees, [])
+
+    def test_echec_jamais_bloquant(self):
+        ui = InterfaceTest()
+        ui.raccourci = True
+        lc = self.lanceur(ui, est_msix=lambda: True, famille_paquet=lambda: "F",
+                          creer_raccourci=lambda *a: (_ for _ in ()).throw(OSError("refus")))
+        self.assertEqual(lc.demarrer(), OK)                     # l'exercice démarre quand même
+
+    def test_script_powershell(self):
+        from nvs_lanceur.raccourci import script_powershell
+        sc = script_powershell(r"C:\Users\O'Brien\Desktop\NeuroVision Solidaire.lnk", "Fam_abc",
+                               r"C:\Program Files\WindowsApps\X\NeuroVision.exe")
+        self.assertIn("shell:AppsFolder\\Fam_abc!NeuroVision", sc)
+        self.assertIn("O''Brien", sc)                           # apostrophe échappée
+        self.assertIn("explorer.exe", sc)
+        self.assertIn("NeuroVision.exe,0", sc)
+
+    def test_innosetup_case_proposee(self):
+        with open(os.path.join(RACINE_DEPOT, "installeur", "NeuroVision.iss"), encoding="utf-8-sig") as f:
+            iss = f.read()
+        self.assertIn('Name: "desktopicon"', iss)
+        self.assertIn("Tasks: desktopicon", iss)
 
 
 if __name__ == "__main__":

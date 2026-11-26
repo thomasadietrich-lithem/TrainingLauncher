@@ -37,6 +37,11 @@ TEXTES = {
         "dossier_continuer": "Continuer",
         "dossier_autre": "Choisir un autre dossier…",
         "dossier_impossible": "Impossible d'écrire dans ce dossier. Choisissez-en un autre.",
+        "raccourci_titre": "Raccourci sur le bureau",
+        "raccourci_texte": "Voulez-vous un raccourci NeuroVision Solidaire sur votre bureau ?\n"
+                           "Vous pourrez le supprimer à tout moment.",
+        "raccourci_oui": "Créer le raccourci",
+        "raccourci_non": "Non merci",
         "nom_langue": "Français",
         "exercice": "Exercice",
     },
@@ -67,6 +72,11 @@ TEXTES = {
         "dossier_continuer": "Continue",
         "dossier_autre": "Choose another folder…",
         "dossier_impossible": "This folder cannot be written to. Please choose another one.",
+        "raccourci_titre": "Desktop shortcut",
+        "raccourci_texte": "Would you like a NeuroVision Solidaire shortcut on your desktop?\n"
+                           "You can delete it at any time.",
+        "raccourci_oui": "Create the shortcut",
+        "raccourci_non": "No thanks",
         "nom_langue": "English",
         "exercice": "Exercise",
     },
@@ -130,6 +140,10 @@ class Interface:
     def choisir(self, options: Sequence[Tuple[str, str]]) -> Optional[str]:
         """options = [(id, nom affiché)] ; retourne l'id choisi ou None (quitter)."""
         return options[0][0] if options else None
+
+    def demander_raccourci(self) -> bool:
+        """Version Store, une seule fois : raccourci sur le bureau ? True = oui. Console : non."""
+        return False
 
     def accueil(self, lignes, contact: str) -> bool:
         """Premier lancement : identifiant requis + avertissement santé. True = accepté, False = quitter."""
@@ -201,6 +215,26 @@ class InterfaceTk(Interface):  # pragma: no cover - testée sur Windows (P3/P5)
         self._centrer(w)
         w.grab_set()
         self.racine.wait_window(w)
+
+    def demander_raccourci(self) -> bool:
+        self.fermer_progression()
+        oui = [False]
+        w = self._fenetre()
+        self.tk.Label(w, text=self.t("raccourci_titre"), font=("Segoe UI", 14, "bold"), bg="white",
+                      fg="#1D55AD").pack(pady=(0, 10))
+        self.tk.Label(w, text=self.t("raccourci_texte"), font=("Segoe UI", 11), bg="white", justify="center",
+                      wraplength=560).pack(pady=(0, 16))
+
+        def _oui():
+            oui[0] = True
+            w.destroy()
+
+        self.tk.Button(w, text=self.t("raccourci_oui"), font=("Segoe UI", 11, "bold"), command=_oui).pack(pady=4)
+        self.tk.Button(w, text=self.t("raccourci_non"), font=("Segoe UI", 10), command=w.destroy).pack(pady=4)
+        self._centrer(w)
+        w.grab_set()
+        self.racine.wait_window(w)
+        return oui[0]
 
     def choisir(self, options: Sequence[Tuple[str, str]]) -> Optional[str]:
         self.fermer_progression()

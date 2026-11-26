@@ -180,6 +180,13 @@ class InterfaceQt(Interface):
         self._texte(w, grille, "".join(self._p(p) for p in parties))
         self._ouvrir(w)
 
+    def demander_raccourci(self) -> bool:
+        """Même fenêtre que les autres : « Non merci » à gauche, « Créer le raccourci » à droite."""
+        w, grille, _, _ = self._dlg(self.t("raccourci_oui"), self.t("raccourci_non"))
+        parties = self.t("raccourci_texte").split("\n")
+        self._texte(w, grille, self._h3(self.t("raccourci_titre")) + "".join(self._p(p) for p in parties))
+        return self._ouvrir(w)
+
     def choisir_langue(self, defaut: str) -> Optional[str]:
         codes = [defaut] + [c for c in ("fr", "en") if c != defaut] if defaut in TEXTES else ["fr", "en"]
         w, grille, _, _ = self._dlg("Continuer / Continue", LANGUE_QUITTER)

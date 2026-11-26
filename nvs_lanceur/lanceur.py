@@ -22,6 +22,7 @@ from .config import CONTACT_EMAIL, TAILLE_MAX_FICHIER, TAILLE_MAX_INSTALLEUR, TA
 from .depot import Depot
 from . import emplacement
 from . import preferences
+from . import raccourci
 from .execution import Resultat, echec_au_demarrage
 from . import execution
 from .interface import Interface
@@ -92,7 +93,9 @@ class Lanceur:
                  installer_lanceur: Callable[[str], None] = lancer_installeur,
                  verifier_authenticode: Callable[[str], bool] = signature_authenticode_valide,
                  est_msix: Callable[[], bool] = est_paquet_msix,
-                 langue_proposee: Optional[str] = None):
+                 langue_proposee: Optional[str] = None,
+                 famille_paquet: Callable[[], Optional[str]] = raccourci.famille_paquet,
+                 creer_raccourci: Callable[[str, str, str], bool] = raccourci.creer):
         self.r = reglages
         self.ui = interface
         self.langue_proposee = langue_proposee          # langue de l'installeur (--langue=…), simple présélection
@@ -102,6 +105,8 @@ class Lanceur:
         self.installer_lanceur = installer_lanceur
         self.verifier_authenticode = verifier_authenticode
         self.est_msix = est_msix
+        self.famille_paquet = famille_paquet
+        self.creer_raccourci = creer_raccourci
         self.depot = Depot(reglages)
 
     # ------------------------------------------------------------ manifeste
@@ -297,6 +302,41 @@ class Lanceur:
         log.info("avertissement santé accepté (empreinte %s)", empreinte[:12])
         return True
 
+    def proposer_raccourci(self) -> None:
+        """Version Store seulement (l'installeur classique a sa propre case) : propose UNE fois le raccourci sur le
+        bureau, mémorise la réponse, et tient l'icône à jour après une mise à jour du Store. Jamais bloquant."""
+        if not self.est_msix():
+            return
+        try:
+            famille = self.famille_paquet()
+            if not famille:
+                return
+            racine = self.r.racine
+            lnk = raccourci.chemin_raccourci()
+            icone = raccourci.icone_actuelle()
+            choix = preferences.lire(racine, "raccourci_bureau")
+            if choix is None:
+                if os.path.isfile(lnk):                    # déjà là (réinstallation) : on ne redemande pas
+                    preferences.ecrire(racine, "raccourci_bureau", "oui")
+                    choix = "oui"
+                else:
+                    oui = self.ui.demander_raccourci()
+                    preferences.ecrire(racine, "raccourci_bureau", "oui" if oui else "non")
+                    if oui:
+                        ok = self.creer_raccourci(lnk, famille, icone)
+                        if ok:
+                            preferences.ecrire(racine, "raccourci_icone", icone)
+                        log.info("raccourci sur le bureau : %s", "créé" if ok else "échec de création")
+                    else:
+                        log.info("raccourci sur le bureau : refusé")
+                    return
+            if choix == "oui" and os.path.isfile(lnk) and preferences.lire(racine, "raccourci_icone") != icone:
+                if self.creer_raccourci(lnk, famille, icone):   # chemin du paquet changé (mise à jour du Store)
+                    preferences.ecrire(racine, "raccourci_icone", icone)
+                    log.info("raccourci sur le bureau : icône mise à jour")
+        except Exception as exc:
+            log.warning("raccourci sur le bureau : %s", exc.__class__.__name__)
+
     def demarrer(self) -> int:
         log.info("=== lanceur %s (moteur %s) ===", VERSION, MOTEUR)
         if not self.choisir_langue():
@@ -312,6 +352,7 @@ class Lanceur:
                 return SORTIE_SANS_DOSSIER
             self.r.donnees = dossier
             log.info("dossier de données : choisi (hors données de l'application)")
+        self.proposer_raccourci()
         self.ui.progression("verif")
         m = self.obtenir_manifeste()
         self.ui.fermer_progression()

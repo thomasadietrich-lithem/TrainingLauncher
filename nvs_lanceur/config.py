@@ -28,8 +28,9 @@ NOM_DOSSIER = "NeuroVisionSolidaire"
 
 # 1.2.4 (audit de sécurité du 08/11/2026, constat 3) : plus petite séquence de manifeste acceptée, même sur un poste
 # neuf. Empêche de rejouer un ancien manifeste signé (ancien exercice) sur une nouvelle installation. = séquence en
-# ligne à la fabrication de cette version (stable n° 8, exercice 2.18.3, 07/11/2026). À relever à chaque version.
-SEQUENCE_MIN = 8
+# ligne à la fabrication de cette version (stable n° 10, exercice 2.19.1, publiée le 10/11/2026 ; aucune publication
+# du logiciel depuis d'après le journal des déploiements lu le 24/11). À relever à chaque version.
+SEQUENCE_MIN = 10
 
 
 def est_fige() -> bool:

@@ -65,8 +65,13 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 ; anciens fichiers du lanceur uniquement (jamais exercices\ ni donnees\, qui sont hors de {app})
 Type: filesandordirs; Name: "{app}\_internal"
 
+[Tasks]
+; 26/11/2026 (décision de Thomas, D4) : le raccourci sur le bureau est PROPOSÉ (case cochée par défaut), comme dans les
+; installeurs classiques. Mise à jour silencieuse : le choix précédent est repris (UsePreviousTasks, par défaut).
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
 [Icons]
-Name: "{userdesktop}\NeuroVision Solidaire"; Filename: "{app}\NeuroVision.exe"; IconFilename: "{app}\NeuroVision.exe"
+Name: "{userdesktop}\NeuroVision Solidaire"; Filename: "{app}\NeuroVision.exe"; IconFilename: "{app}\NeuroVision.exe"; Tasks: desktopicon
 Name: "{userprograms}\NeuroVision Solidaire"; Filename: "{app}\NeuroVision.exe"; IconFilename: "{app}\NeuroVision.exe"
 
 [Run]

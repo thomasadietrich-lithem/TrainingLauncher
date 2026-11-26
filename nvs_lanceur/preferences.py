@@ -1,6 +1,7 @@
 """Préférences du lanceur, dans la racine de l'application : aujourd'hui la langue choisie au premier lancement.
 
-`preferences_lanceur.json` = {"langue": "fr" | "en"}. Rien d'identifiant. Écriture atomique.
+`preferences_lanceur.json` = {"langue": "fr" | "en", "raccourci_bureau": "oui" | "non", "raccourci_icone": chemin}.
+Rien d'identifiant. Écriture atomique.
 Les postes déjà installés (lanceur ≤ 1.1.1) n'ont pas ce fichier : on reprend alors la langue enregistrée avec
 l'acceptation des avertissements (`accord_avertissements.json`), sans reposer la question.
 """
@@ -40,6 +41,23 @@ def enregistrer_langue(racine: str, langue: str) -> None:
     chemin = os.path.join(racine, NOM)
     d = _lire(chemin)
     d["langue"] = langue
+    tmp = chemin + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    os.replace(tmp, chemin)
+
+
+def lire(racine: str, cle: str) -> Optional[str]:
+    v = _lire(os.path.join(racine, NOM)).get(cle)
+    return v if isinstance(v, str) else None
+
+
+def ecrire(racine: str, cle: str, valeur: str) -> None:
+    """Écrit une préférence (texte) sans toucher aux autres. Écriture atomique."""
+    os.makedirs(racine, exist_ok=True)
+    chemin = os.path.join(racine, NOM)
+    d = _lire(chemin)
+    d[cle] = valeur
     tmp = chemin + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f)

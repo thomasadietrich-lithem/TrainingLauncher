@@ -67,6 +67,11 @@ et avertissement santé + limitation de responsabilité à accepter (case à coc
 embarqué dans le lanceur ; acceptation mémorisée avec l'empreinte du texte (`accord_avertissements.json`) → redemandée
 si le texte change. Refus → sortie (code 41), rien d'autre n'est fait.
 
+## Raccourci sur le bureau (1.2.5, décision du 26/11/2026)
+Installeur classique : case « Créer une icône sur le Bureau » (cochée par défaut). Version Microsoft Store : le lanceur
+propose UNE fois « Raccourci sur le bureau ? » au premier lancement (`nvs_lanceur/raccourci.py`) ; réponse mémorisée ;
+un raccourci supprimé n'est jamais recréé ; l'icône est remise à jour après une mise à jour du Store.
+
 ## Icône des fenêtres
 `nvs_lanceur/identite.py` : l'œil NeuroVision remplace l'icône générique en haut à gauche des fenêtres du lanceur (Tk)
 et de celles de l'exercice (boîtes de dialogue PsychoPy/Qt, posée par le lanceur dans le processus enfant au moment où
